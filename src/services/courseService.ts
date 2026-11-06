@@ -2,6 +2,7 @@
 import { supabase } from "@/lib/supabase";
 import { getStudentCount } from "@/utils/courseUtils";
 import { deleteStorageFileFromUrl } from "@/utils/imageUtils";
+import { isRequiredLesson } from "./quizService";
 
 
 export interface Course {
@@ -366,48 +367,7 @@ export const courseService = {
         }
 
         // --- Recalculate Progress ---
-
-        // 1. Get all lesson IDs for this course
-        const { data: course, error: courseError } = await supabase
-            .from('courses')
-            .select(`
-                modules (
-                    lessons (id)
-                )
-            `)
-            .eq('id', courseId)
-            .maybeSingle();
-
-        if (courseError || !course) {
-            console.error("Error recalculating progress: course not found", courseError);
-            return;
-        }
-
-        const courseData = course as unknown as Course & { modules: Module[] };
-        const allLessonIds = courseData.modules?.flatMap((m) => m.lessons?.map((l) => l.id)) || [];
-        const totalLessons = allLessonIds.length;
-
-        if (totalLessons === 0) return;
-
-        // 2. Count completed lessons for this user within this course
-        const { count, error: countError } = await supabase
-            .from('lesson_completions')
-            .select('*', { count: 'exact', head: true })
-            .eq('user_id', userId)
-            .in('lesson_id', allLessonIds);
-
-        if (countError) {
-            console.error("Error recalculating progress: count failed", countError);
-            return;
-        }
-
-        const progress = Math.round(((count || 0) / totalLessons) * 100);
-
-        // 3. Update Enrollment via RPC (bypasa RLS que bloquea UPDATE directo a estudiantes)
-        await supabase.rpc('update_enrollment_progress', {
-            p_course_id: courseId,
-            p_progress: progress
-        });
+        await this.recalculateProgress(userId, courseId);
     },
 
     async markAllLessonsCompleted(userId: string, courseId: string, lessonIds: string[]) {
@@ -434,27 +394,29 @@ export const courseService = {
     async recalculateProgress(userId: string, courseId: string) {
         const { data: course, error: courseError } = await supabase
             .from('courses')
-            .select(`modules (lessons (id))`)
+            .select(`modules (lessons (id, type, quiz_settings))`)
             .eq('id', courseId)
             .maybeSingle();
 
         if (courseError || !course) return;
 
         const courseData = course as unknown as Course & { modules: Module[] };
-        const allLessonIds = courseData.modules?.flatMap((m) => m.lessons?.map((l) => l.id)) || [];
-        const totalLessons = allLessonIds.length;
+        const allLessons = courseData.modules?.flatMap((m) => m.lessons || []) || [];
+        const requiredLessons = allLessons.filter(isRequiredLesson);
+        const requiredLessonIds = requiredLessons.map((l) => l.id);
+        const totalRequired = requiredLessonIds.length;
 
-        if (totalLessons === 0) return;
+        if (totalRequired === 0) return;
 
         const { count, error: countError } = await supabase
             .from('lesson_completions')
             .select('*', { count: 'exact', head: true })
             .eq('user_id', userId)
-            .in('lesson_id', allLessonIds);
+            .in('lesson_id', requiredLessonIds);
 
         if (countError) return;
 
-        const newProgress = Math.round(((count || 0) / totalLessons) * 100);
+        const newProgress = Math.round(((count || 0) / totalRequired) * 100);
         const newStatus = newProgress === 100 ? 'completed' : 'active';
 
         // 4. Update Enrollment progress via RPC (bypasa RLS que bloquea UPDATE directo a estudiantes)

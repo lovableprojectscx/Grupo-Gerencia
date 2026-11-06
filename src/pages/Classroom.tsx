@@ -26,6 +26,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 import { forceDownload, isExternalUrl, getDownloadFileName } from "@/utils/downloadUtils";
 import { QuizPlayer } from "@/components/classroom/QuizPlayer";
+import { isRequiredLesson } from "@/services/quizService";
 
 export default function Classroom() {
     const { courseId } = useParams();
@@ -98,16 +99,18 @@ export default function Classroom() {
             }
             // Los exámenes solo se completan aprobándolos
             const lessonIds = mod.lessons.filter((l: any) => l.type !== 'quiz').map((l: any) => l.id);
-            const hasQuiz = mod.lessons.some((l: any) => l.type === 'quiz');
+            const hasRequiredPendingQuiz = mod.lessons.some((l: any) =>
+                l.type === 'quiz' && isRequiredLesson(l) && !completedLessons.includes(l.id)
+            );
             if (lessonIds.length) {
                 await courseService.markAllLessonsCompleted(userId, courseId, lessonIds);
             }
-            return { hasQuiz };
+            return { hasRequiredPendingQuiz };
         },
         onSuccess: (res) => {
             queryClient.invalidateQueries({ queryKey: ["lesson-completions"] });
             queryClient.invalidateQueries({ queryKey: ["enrollment-status"] });
-            if (res?.hasQuiz) {
+            if (res?.hasRequiredPendingQuiz) {
                 toast.success("¡Contenido marcado como visto!", { description: "Aprueba el examen del módulo para completarlo." });
             } else if (res) {
                 toast.success("¡Módulo completado!", { description: "Tu progreso ha sido actualizado." });
@@ -126,15 +129,18 @@ export default function Classroom() {
     // ─── Progreso ─────────────────────────────────────────────────────────────
     const progress = useMemo(() => {
         if (!course?.modules) return 0;
-        const allIds = course.modules.flatMap((m: any) => m.lessons?.map((l: any) => l.id) || []);
-        if (!allIds.length) return 0;
-        const done = completedLessons.filter((id: string) => allIds.includes(id)).length;
-        return Math.round((done / allIds.length) * 100);
+        const allLessons = course.modules.flatMap((m: any) => m.lessons || []);
+        const requiredLessons = allLessons.filter(isRequiredLesson);
+        if (!requiredLessons.length) return allLessons.length > 0 ? 100 : 0;
+        const done = requiredLessons.filter((l: any) => completedLessons.includes(l.id)).length;
+        return Math.round((done / requiredLessons.length) * 100);
     }, [course, completedLessons]);
 
     const isModuleDone = useMemo(() => {
         if (!activeModule?.lessons?.length) return false;
-        return activeModule.lessons.every((l: any) => completedLessons.includes(l.id));
+        const requiredLessons = activeModule.lessons.filter(isRequiredLesson);
+        if (requiredLessons.length === 0) return true;
+        return requiredLessons.every((l: any) => completedLessons.includes(l.id));
     }, [activeModule, completedLessons]);
 
     // Contenido (no examen) del módulo ya visto, con exámenes aún pendientes
@@ -322,7 +328,12 @@ export default function Classroom() {
                                     <Button
                                         size="lg"
                                         className="bg-violet-600 hover:bg-violet-700 text-white font-bold shadow-md px-8"
-                                        onClick={() => setQuizLessonId(moduleQuizzes.find((q: any) => !completedLessons.includes(q.id))?.id || moduleQuizzes[0].id)}
+                                        onClick={() => {
+                                            const pendingRequired = moduleQuizzes.find((q: any) => isRequiredLesson(q) && !completedLessons.includes(q.id));
+                                            const pendingAny = moduleQuizzes.find((q: any) => !completedLessons.includes(q.id));
+                                            const targetQuiz = pendingRequired || pendingAny || moduleQuizzes[0];
+                                            setQuizLessonId(targetQuiz.id);
+                                        }}
                                     >
                                         <ClipboardCheck className="w-5 h-5 mr-2" />
                                         Rendir Examen
@@ -439,12 +450,21 @@ export default function Classroom() {
                                         </CardTitle>
                                     </div>
                                     <Badge variant="secondary" className="bg-violet-200/60 text-violet-700 border-none text-[10px]">
-                                        {moduleQuizzes.filter((q: any) => completedLessons.includes(q.id)).length} / {moduleQuizzes.length} Aprobados
+                                        {(() => {
+                                            const reqQuizzes = moduleQuizzes.filter(isRequiredLesson);
+                                            const optQuizzes = moduleQuizzes.filter((q: any) => !isRequiredLesson(q));
+                                            const reqPassed = reqQuizzes.filter((q: any) => completedLessons.includes(q.id)).length;
+                                            if (reqQuizzes.length > 0) {
+                                                return `${reqPassed} / ${reqQuizzes.length} Aprobados${optQuizzes.length > 0 ? ` · ${optQuizzes.filter((q: any) => completedLessons.includes(q.id)).length}/${optQuizzes.length} Opcionales` : ''}`;
+                                            }
+                                            return `${moduleQuizzes.filter((q: any) => completedLessons.includes(q.id)).length} / ${moduleQuizzes.length} Opcionales`;
+                                        })()}
                                     </Badge>
                                 </CardHeader>
                                 <CardContent className="p-0 divide-y divide-violet-200/60">
                                     {moduleQuizzes.map((quiz: any) => {
                                         const passed = completedLessons.includes(quiz.id);
+                                        const isRequired = isRequiredLesson(quiz);
                                         return (
                                             <div key={quiz.id} className="flex items-center gap-3 p-4">
                                                 <div className={cn(
@@ -454,9 +474,20 @@ export default function Classroom() {
                                                     {passed ? <CheckCircle className="w-5 h-5" /> : <ClipboardCheck className="w-5 h-5" />}
                                                 </div>
                                                 <div className="flex-1 min-w-0">
-                                                    <p className="text-sm font-bold text-foreground truncate">{quiz.title}</p>
+                                                    <div className="flex items-center gap-2">
+                                                        <p className="text-sm font-bold text-foreground truncate">{quiz.title}</p>
+                                                        {!isRequired && (
+                                                            <Badge variant="outline" className="text-[10px] text-muted-foreground border-dashed">
+                                                                Opcional
+                                                            </Badge>
+                                                        )}
+                                                    </div>
                                                     <p className="text-[10px] text-muted-foreground uppercase font-medium">
-                                                        {passed ? "Aprobado" : `Nota mínima ${quiz.quiz_settings?.passing_score ?? 70}%`}
+                                                        {passed
+                                                            ? "Aprobado"
+                                                            : (!isRequired
+                                                                ? "Opcional"
+                                                                : `Nota mínima ${quiz.quiz_settings?.passing_score ?? 70}%`)}
                                                         {quiz.duration ? ` · ${quiz.duration}` : ""}
                                                     </p>
                                                 </div>
@@ -503,9 +534,16 @@ export default function Classroom() {
                                                         : idx + 1
                                                     }
                                                 </div>
-                                                <p className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">
-                                                    {lesson.title}
-                                                </p>
+                                                <div className="flex items-center gap-2">
+                                                    <p className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">
+                                                        {lesson.title}
+                                                    </p>
+                                                    {lesson.type === 'quiz' && !isRequiredLesson(lesson) && (
+                                                        <Badge variant="outline" className="text-[10px] text-muted-foreground border-dashed">
+                                                            Opcional
+                                                        </Badge>
+                                                    )}
+                                                </div>
                                             </div>
                                         ))}
                                         {(!activeModule?.lessons || activeModule.lessons.length === 0) && (
@@ -749,8 +787,12 @@ function SidebarContent({ course, activeModule, setActiveModule, completedLesson
                 <div className="p-3 space-y-1.5 pb-20">
                     {course.modules?.map((module: any, i: number) => {
                         const isActive = activeModule?.id === module.id;
-                        const isDone = module.lessons?.length > 0 &&
-                            module.lessons.every((l: any) => completedLessons.includes(l.id));
+                        const reqLessons = module.lessons?.filter(isRequiredLesson) || [];
+                        const isDone = module.lessons?.length > 0 && (
+                            reqLessons.length > 0
+                                ? reqLessons.every((l: any) => completedLessons.includes(l.id))
+                                : true
+                        );
 
                         return (
                             <button

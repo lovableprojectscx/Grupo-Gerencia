@@ -267,7 +267,14 @@ export function CourseSyllabusTab({
                                                         {lesson.type === 'pdf' ? <FileText className="w-4 h-4" /> : lesson.type === 'quiz' ? <ClipboardCheck className="w-4 h-4" /> : <PlayCircle className="w-4 h-4" />}
                                                     </div>
                                                     <div className="flex flex-col">
-                                                        <span className="font-medium text-sm">{lesson.title}</span>
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="font-medium text-sm">{lesson.title}</span>
+                                                            {lesson.type === 'quiz' && lesson.quiz_settings?.required === false && (
+                                                                <Badge variant="outline" className="text-[10px] text-muted-foreground border-dashed">
+                                                                    Opcional
+                                                                </Badge>
+                                                            )}
+                                                        </div>
                                                         <span className="text-[10px] text-muted-foreground uppercase font-bold">
                                                             {lesson.type === 'pdf' ? 'Material Descargable' : lesson.type === 'quiz' ? `Examen · aprueba con ${lesson.quiz_settings?.passing_score ?? 70}%` : 'Lección de Video'}
                                                         </span>

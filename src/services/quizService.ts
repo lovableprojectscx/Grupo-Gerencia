@@ -6,6 +6,7 @@ export interface QuizSettings {
     shuffle_questions?: boolean;
     show_answers?: boolean;
     description?: string;
+    required?: boolean;         // true por defecto; si es false, el examen es opcional para el certificado
 }
 
 export const DEFAULT_QUIZ_SETTINGS: Required<QuizSettings> = {
@@ -14,7 +15,21 @@ export const DEFAULT_QUIZ_SETTINGS: Required<QuizSettings> = {
     shuffle_questions: false,
     show_answers: true,
     description: "",
+    required: true,
 };
+
+/**
+ * Determina si una lección es obligatoria para el avance, completado y certificado.
+ * Devuelve false SOLO cuando type === 'quiz' y quiz_settings?.required === false.
+ * Cualquier otro tipo de lección o examen sin la clave (o con required === true) es obligatorio.
+ */
+export function isRequiredLesson(lesson: { type?: string; quiz_settings?: { required?: boolean } | null } | null | undefined): boolean {
+    if (!lesson) return true;
+    if (lesson.type === 'quiz' && lesson.quiz_settings?.required === false) {
+        return false;
+    }
+    return true;
+}
 
 /** Pregunta completa (vista de administrador, incluye la respuesta correcta). */
 export interface QuizQuestion {

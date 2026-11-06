@@ -210,7 +210,12 @@ export function QuizEditorDialog({ open, onOpenChange, moduleId, lesson, nextOrd
         }
         const passing = Math.min(100, Math.max(0, Math.round(Number(settings.passing_score) || 0)));
         const maxAttempts = Math.max(0, Math.round(Number(settings.max_attempts) || 0));
-        const quiz_settings = { ...settings, passing_score: passing, max_attempts: maxAttempts };
+        const quiz_settings = {
+            ...settings,
+            passing_score: passing,
+            max_attempts: maxAttempts,
+            required: settings.required !== false,
+        };
 
         setSaving(true);
         try {
@@ -466,8 +471,17 @@ export function QuizEditorDialog({ open, onOpenChange, moduleId, lesson, nextOrd
                                 </div>
                                 <Switch checked={settings.show_answers} onCheckedChange={(v) => setSettings((s) => ({ ...s, show_answers: v }))} />
                             </div>
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <div>
+                                    <p className="text-sm font-medium">Obligatorio para el certificado</p>
+                                    <p className="text-xs text-muted-foreground">Si lo desactivas, el alumno puede obtener su certificado sin aprobar este examen. Igual podrá rendirlo.</p>
+                                </div>
+                                <Switch checked={settings.required !== false} onCheckedChange={(v) => setSettings((s) => ({ ...s, required: v }))} />
+                            </div>
                             <p className="text-xs text-muted-foreground">
-                                El alumno solo completa el módulo (y avanza hacia su certificado) cuando aprueba el examen.
+                                {settings.required !== false
+                                    ? "El alumno solo completa el módulo (y avanza hacia su certificado) cuando aprueba el examen."
+                                    : "Este examen es opcional. El alumno puede completar el módulo y obtener su certificado sin rendirlo."}
                             </p>
                         </TabsContent>
 
