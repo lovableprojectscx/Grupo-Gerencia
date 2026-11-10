@@ -117,7 +117,7 @@ export function QuizPlayer({ lessonId, open, onOpenChange, onSubmitted }: QuizPl
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogContent className="sm:max-w-[720px] max-h-[92vh] overflow-y-auto">
+            <DialogContent className="sm:max-w-[720px] max-h-[92vh] overflow-y-auto notranslate" translate="no">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <ClipboardCheck className="w-5 h-5 text-violet-600" />
@@ -141,11 +141,11 @@ export function QuizPlayer({ lessonId, open, onOpenChange, onSubmitted }: QuizPl
                                 <p className="text-[11px] text-muted-foreground uppercase font-semibold">Preguntas</p>
                             </div>
                             <div className="rounded-lg border p-3">
-                                <p className="text-2xl font-bold">{passingScore}%</p>
+                                <p className="text-2xl font-bold">{`${passingScore}%`}</p>
                                 <p className="text-[11px] text-muted-foreground uppercase font-semibold">Para aprobar</p>
                             </div>
                             <div className="rounded-lg border p-3">
-                                <p className="text-2xl font-bold">{maxAttempts > 0 ? `${attemptsUsed}/${maxAttempts}` : attemptsUsed}</p>
+                                <p className="text-2xl font-bold">{maxAttempts > 0 ? `${attemptsUsed}/${maxAttempts}` : `${attemptsUsed}`}</p>
                                 <p className="text-[11px] text-muted-foreground uppercase font-semibold">Intentos usados</p>
                             </div>
                         </div>
@@ -153,7 +153,7 @@ export function QuizPlayer({ lessonId, open, onOpenChange, onSubmitted }: QuizPl
                         {alreadyPassed && (
                             <div className="flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
                                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                                Ya aprobaste este examen. Mejor nota: <strong>{bestScore}%</strong>
+                                <span>{`Ya aprobaste este examen. Mejor nota: `}<strong>{`${bestScore}%`}</strong></span>
                             </div>
                         )}
                         {quiz.questions.length === 0 && (
@@ -168,7 +168,7 @@ export function QuizPlayer({ lessonId, open, onOpenChange, onSubmitted }: QuizPl
                                         <div key={a.id} className="flex items-center justify-between px-3 py-2">
                                             <span className="text-muted-foreground">{new Date(a.created_at).toLocaleString()}</span>
                                             <span className={cn("font-semibold", a.passed ? "text-emerald-600" : "text-red-600")}>
-                                                {Number(a.score)}% · {a.passed ? "Aprobado" : "Desaprobado"}
+                                                {`${Number(a.score)}% · ${a.passed ? "Aprobado" : "Desaprobado"}`}
                                             </span>
                                         </div>
                                     ))}
@@ -191,8 +191,8 @@ export function QuizPlayer({ lessonId, open, onOpenChange, onSubmitted }: QuizPl
                     <div className="space-y-5">
                         <div className="space-y-1.5">
                             <div className="flex justify-between text-xs text-muted-foreground">
-                                <span>Pregunta {current + 1} de {order.length}</span>
-                                <span>{answeredCount} respondida(s)</span>
+                                <span>{`Pregunta ${current + 1} de ${order.length}`}</span>
+                                <span>{`${answeredCount} respondida(s)`}</span>
                             </div>
                             <Progress value={((current + 1) / order.length) * 100} className="h-1.5" />
                         </div>
@@ -244,15 +244,15 @@ export function QuizPlayer({ lessonId, open, onOpenChange, onSubmitted }: QuizPl
                         </div>
 
                         <div className="flex justify-between gap-2 pt-2 border-t">
-                            <Button variant="outline" onClick={() => setCurrent((c) => c - 1)} disabled={current === 0}>
+                            <Button key="btn-prev" variant="outline" onClick={() => setCurrent((c) => c - 1)} disabled={current === 0}>
                                 <ArrowLeft className="w-4 h-4 mr-1.5" /> Anterior
                             </Button>
                             {current < order.length - 1 ? (
-                                <Button onClick={() => setCurrent((c) => c + 1)}>
+                                <Button key="btn-next" onClick={() => setCurrent((c) => c + 1)}>
                                     Siguiente <ArrowRight className="w-4 h-4 ml-1.5" />
                                 </Button>
                             ) : (
-                                <Button onClick={submit} disabled={submitting} className="bg-violet-600 hover:bg-violet-700 text-white">
+                                <Button key="btn-submit" onClick={submit} disabled={submitting} className="bg-violet-600 hover:bg-violet-700 text-white">
                                     {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
                                     Enviar examen
                                 </Button>
@@ -268,13 +268,13 @@ export function QuizPlayer({ lessonId, open, onOpenChange, onSubmitted }: QuizPl
                             {result.passed_this_attempt
                                 ? <Trophy className="w-10 h-10 mx-auto text-emerald-600" />
                                 : <XCircle className="w-10 h-10 mx-auto text-red-500" />}
-                            <p className="text-4xl font-bold tabular-nums">{Number(result.score)}%</p>
+                            <p className="text-4xl font-bold tabular-nums">{`${Number(result.score)}%`}</p>
                             <p className={cn("font-semibold", result.passed_this_attempt ? "text-emerald-700" : "text-red-700")}>
                                 {result.passed_this_attempt ? "¡Aprobaste el examen!" : `No alcanzaste la nota mínima (${result.passing_score}%)`}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                                {result.earned_points} de {result.total_points} puntos
-                                {result.max_attempts > 0 && ` · intento ${result.attempts_used} de ${result.max_attempts}`}
+                                {`${result.earned_points} de ${result.total_points} puntos`}
+                                {result.max_attempts > 0 ? ` · intento ${result.attempts_used} de ${result.max_attempts}` : ""}
                             </p>
                         </div>
 
@@ -290,7 +290,7 @@ export function QuizPlayer({ lessonId, open, onOpenChange, onSubmitted }: QuizPl
                                                 {r.is_correct
                                                     ? <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
                                                     : <XCircle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />}
-                                                <p className="font-medium">{i + 1}. {q.question}</p>
+                                                <p className="font-medium">{`${i + 1}. ${q.question}`}</p>
                                             </div>
                                             <div className="pl-6 space-y-1">
                                                 {q.options.map((opt, idx) => (
@@ -299,7 +299,7 @@ export function QuizPlayer({ lessonId, open, onOpenChange, onSubmitted }: QuizPl
                                                         idx === r.correct_index && "bg-emerald-50 text-emerald-800 font-semibold",
                                                         idx === r.selected && !r.is_correct && "bg-red-50 text-red-700 line-through"
                                                     )}>
-                                                        {OPTION_LETTERS[idx]}. {opt}
+                                                        {`${OPTION_LETTERS[idx]}. ${opt}`}
                                                     </p>
                                                 ))}
                                                 {r.explanation && <p className="text-xs text-muted-foreground italic pt-1">{r.explanation}</p>}

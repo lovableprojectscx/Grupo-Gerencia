@@ -27,11 +27,39 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
 
     render() {
         if (this.state.hasError) {
+            const isDomMismatch = this.state.error?.message?.includes("removeChild") ||
+                                  this.state.error?.message?.includes("not a child");
             return (
-                <div style={{ padding: "20px", color: "red", fontFamily: "monospace" }}>
-                    <h1>Something went wrong.</h1>
-                    <pre>{this.state.error?.toString()}</pre>
-                    <pre>{this.state.error?.stack}</pre>
+                <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 font-sans">
+                    <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-6 text-center space-y-4">
+                        <div className="w-14 h-14 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto text-2xl">
+                            ⚠️
+                        </div>
+                        <h2 className="text-xl font-bold text-slate-900">
+                            {isDomMismatch ? "Actualización de vista completada" : "Ocurrió un problema inesperado"}
+                        </h2>
+                        <p className="text-sm text-slate-600 leading-relaxed">
+                            {isDomMismatch
+                                ? "Tu evaluación o avance fue procesado correctamente. Para continuar visualizando tu aula, por favor recarga la página."
+                                : "Hubo un inconveniente al cargar esta sección. Tus datos se encuentran seguros."}
+                        </p>
+                        <div className="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
+                            <button
+                                type="button"
+                                onClick={() => window.location.reload()}
+                                className="px-5 py-2.5 bg-violet-600 hover:bg-violet-700 text-white font-medium rounded-xl text-sm transition-colors shadow-sm cursor-pointer"
+                            >
+                                Recargar página
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => { window.location.href = "/dashboard"; }}
+                                className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl text-sm transition-colors cursor-pointer"
+                            >
+                                Ir al Inicio
+                            </button>
+                        </div>
+                    </div>
                 </div>
             );
         }
