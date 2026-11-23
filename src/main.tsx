@@ -5,6 +5,29 @@ import "./index.css";
 import { BrowserRouter } from "react-router-dom";
 import { pdfjs } from 'react-pdf';
 
+// Fix defensivo global: previene errores 'removeChild' / 'insertBefore' provocados por
+// Google Translate, DeepL u otras extensiones del navegador que alteran los nodos del DOM.
+if (typeof window !== "undefined" && typeof Node === "function" && Node.prototype) {
+    const originalRemoveChild = Node.prototype.removeChild;
+    Node.prototype.removeChild = function <T extends Node>(child: T): T {
+        if (child.parentNode !== this) {
+            if (child.parentNode) {
+                return child.parentNode.removeChild(child);
+            }
+            return child;
+        }
+        return originalRemoveChild.call(this, child) as T;
+    };
+
+    const originalInsertBefore = Node.prototype.insertBefore;
+    Node.prototype.insertBefore = function <T extends Node>(newNode: T, referenceNode: Node | null): T {
+        if (referenceNode && referenceNode.parentNode !== this) {
+            return this.appendChild(newNode);
+        }
+        return originalInsertBefore.call(this, newNode, referenceNode) as T;
+    };
+}
+
 // Worker configuration for react-pdf
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
